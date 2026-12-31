@@ -292,7 +292,9 @@ public class AlertService(
         }
     }
 
-    // How long the "raid ended" card stays up — legacy's own 24 hours, counted from the end.
+    // How long the "raid ended" card stays up — legacy's own 24 hours, counted from the end. The
+    // commander's reminder DMs keep the same day: legacy dropped its thread after 5 minutes, but a
+    // commander who slept through the whole raid should still find out about it.
     private static readonly TimeSpan EndedPostRetention = TimeSpan.FromHours(24);
 
     // Deletes the public posts of raids that ended a day ago. Only the posts: the alert itself stays,
@@ -319,6 +321,33 @@ public class AlertService(
         }
 
         await db.SaveChangesAsync();
+    }
+
+    // A raid can leave close to a hundred reminder DMs, and Discord rate-limits deletes per channel, so
+    // each sweep takes a bounded bite: the job runs every five minutes and must not overrun itself.
+    private const int MaxDmDeletesPerSweep = 100;
+
+    // The commander's side of the cleanup: every "you're being raided" DM of a raid that ended a day
+    // ago. Same rules as the public posts above — the row stays, a null MessageId means done.
+    public async Task DeleteExpiredRaidDmsAsync(DateTimeOffset now)
+    {
+        var endedBefore = now - EndedPostRetention;
+        var expired = await db.AlertNotifications
+            .Where(n => n.Kind == NotificationKind.User && n.MessageId != null
+                && n.Alert.Type == AlertType.Raid && n.Alert.TerminatedAt < endedBefore)
+            .OrderBy(n => n.Id)
+            .Take(MaxDmDeletesPerSweep)
+            .ToListAsync();
+
+        // For DMs, ChannelId holds the recipient's user id.
+        foreach (var dms in expired.GroupBy(n => n.ChannelId))
+        {
+            var done = await dispatcher.DeleteDirectMessagesAsync(dms.Key, dms.Select(n => n.MessageId!.Value).ToList());
+            foreach (var dm in dms.Where(n => done.Contains(n.MessageId!.Value)))
+                dm.MessageId = null;
+
+            await db.SaveChangesAsync();
+        }
     }
 
     // The alarm's replacement: what happened, who reported it and who called it off. Legacy's

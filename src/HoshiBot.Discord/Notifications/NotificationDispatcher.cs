@@ -291,6 +291,42 @@ public class NotificationDispatcher(
         }
     }
 
+    // The batch form: opens the DM channel once instead of per message. Returns the ids that need no
+    // further attempt — deleted, or refused in a way a retry won't change (already gone, no access).
+    public async Task<IReadOnlySet<ulong>> DeleteDirectMessagesAsync(ulong userId, IReadOnlyCollection<ulong> messageIds)
+    {
+        static bool IsFinal(RestException ex) => (int)ex.StatusCode is >= 400 and < 500 and not 429;
+
+        ulong dmChannelId;
+        try
+        {
+            dmChannelId = (await gatewayClient.Rest.GetDMChannelAsync(userId)).Id;
+        }
+        catch (RestException ex)
+        {
+            logger.LogInformation("Could not open the DM channel of user {UserId} to delete messages: {StatusCode}", userId, ex.StatusCode);
+            return IsFinal(ex) ? messageIds.ToHashSet() : new HashSet<ulong>();
+        }
+
+        var done = new HashSet<ulong>();
+        foreach (var messageId in messageIds)
+        {
+            try
+            {
+                await gatewayClient.Rest.DeleteMessageAsync(dmChannelId, messageId);
+                done.Add(messageId);
+            }
+            catch (RestException ex)
+            {
+                logger.LogInformation("Could not delete DM {MessageId} to user {UserId}: {StatusCode}", messageId, userId, ex.StatusCode);
+                if (IsFinal(ex))
+                    done.Add(messageId);
+            }
+        }
+
+        return done;
+    }
+
     // Throttles repeat admin notifications for the same (guild, action, channel) — called from
     // recurring Quartz jobs (every 5-15 min) as well as one-shot user actions (Tickets, RoE), so a
     // persistent misconfiguration would otherwise re-notify on every single run forever.
