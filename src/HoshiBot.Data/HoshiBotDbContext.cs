@@ -111,7 +111,16 @@ public class HoshiBotDbContext(DbContextOptions<HoshiBotDbContext> options) : Db
 
     public DbSet<PendingModalInput> PendingModalInputs => Set<PendingModalInput>();
 
+    // The raw switches, including those of audiences the guild has switched off. Only for code that
+    // edits the rows; anything asking "is this feature on?" reads ActiveGuildFeatures.
     public DbSet<GuildEnabledFeature> GuildEnabledFeatures => Set<GuildEnabledFeature>();
+
+    // The features that are really on: switched on AND under an audience the guild serves
+    // (GuildSettings.Audiences). Switching an audience off keeps its rows, so switching it back on
+    // restores the setup. Guild-wide features belong to no selectable audience and always count.
+    public IQueryable<GuildEnabledFeature> ActiveGuildFeatures => GuildEnabledFeatures.Where(f =>
+        f.Audience == GuildAudience.Guild
+        || GuildSettings.Any(s => s.GuildId == f.GuildId && (s.Audiences & f.Audience) != GuildAudience.None));
 
     public DbSet<GuildFeatureSettingSnowflake> GuildFeatureSettingSnowflakes => Set<GuildFeatureSettingSnowflake>();
 

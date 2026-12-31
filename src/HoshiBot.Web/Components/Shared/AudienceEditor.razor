@@ -2,6 +2,7 @@
 @using HoshiBot.Domain.Entities
 @using Microsoft.EntityFrameworkCore
 @inject IDbContextFactory<HoshiBotDbContext> DbFactory
+@inject GuildFeatureService FeatureService
 
 <div class="card-grid">
     @foreach (var audience in AudienceCards)
@@ -56,19 +57,7 @@
 
     private async Task ToggleAsync(GuildAudience flag, bool enabled)
     {
-        audiences = enabled ? audiences | flag : audiences & ~flag;
-
-        await using var db = await DbFactory.CreateDbContextAsync();
-        var existing = await db.GuildSettings.FirstOrDefaultAsync(s => s.GuildId == GuildId);
-        if (existing is null)
-        {
-            existing = new GuildSettings { GuildId = GuildId };
-            db.GuildSettings.Add(existing);
-        }
-
-        existing.Audiences = audiences;
-        await db.SaveChangesAsync();
-
+        audiences = await FeatureService.SetAudienceAsync(GuildId, flag, enabled);
         await AudienceChanged.InvokeAsync(audiences);
     }
 }

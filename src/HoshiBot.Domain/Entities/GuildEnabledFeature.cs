@@ -1,7 +1,8 @@
 namespace HoshiBot.Domain.Entities;
 
 // Presence of a row means the feature is turned ON for that guild+audience — absence means
-// disabled (the default). Replaces GuildDisabledFeature's opposite convention: a brand-new
+// disabled (the default). It only takes effect while the guild serves that audience, see
+// HoshiBotDbContext.ActiveGuildFeatures. Replaces GuildDisabledFeature's opposite convention: a brand-new
 // guild, or a feature added in the future, now starts fully off until an admin explicitly
 // opts in from the Features page, rather than everything on until someone notices and turns
 // it off. Keyed by (GuildId, Feature, Audience, GuildAllianceId) — Audience is always a single
@@ -38,7 +39,8 @@ public class GuildEnabledFeature
     // everybody" — neither of which anyone asked for.
     //
     // Disable then re-enable resets it, because the row is deleted and recreated. That is the right
-    // meaning: turning it back on means start again.
+    // meaning: turning it back on means start again. Switching the whole audience back on restamps it
+    // for the same reason (GuildFeatureService.SetAudienceAsync).
     //
     // Nullable because rows written before this column existed genuinely do not know when they were
     // enabled, and a fabricated 0001-01-01 would read as a real cutoff that boards the entire guild.

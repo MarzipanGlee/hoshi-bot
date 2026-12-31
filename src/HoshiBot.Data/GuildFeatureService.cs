@@ -5,8 +5,9 @@ using Microsoft.EntityFrameworkCore;
 namespace HoshiBot.Data;
 
 // Presence of a GuildEnabledFeature row means "on" for that guild+audience — absence means
-// disabled (the default). Used both to gate feature entry points and to filter which
-// Command Bridge hub buttons get posted for a guild.
+// disabled (the default). A row under an audience the guild has switched off counts as disabled too:
+// every read here goes through HoshiBotDbContext.ActiveGuildFeatures. Used both to gate feature
+// entry points and to filter which Command Bridge hub buttons get posted for a guild.
 //
 // Single-audience features (7 of 14) have only one possible Audience value
 // (GuildFeatureAudiences.SingleAudience) — the guild-wide overloads below are exactly
@@ -22,7 +23,7 @@ public class GuildFeatureService(IDbContextFactory<HoshiBotDbContext> dbFactory)
     {
         FeatureScopeGuard.Validate(audience, guildAllianceId);
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await db.GuildEnabledFeatures.AnyAsync(f =>
+        return await db.ActiveGuildFeatures.AnyAsync(f =>
             f.GuildId == guildId && f.Feature == feature && f.Audience == audience && f.GuildAllianceId == guildAllianceId);
     }
 
@@ -43,7 +44,7 @@ public class GuildFeatureService(IDbContextFactory<HoshiBotDbContext> dbFactory)
             return false;
 
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await db.GuildEnabledFeatures.AnyAsync(f =>
+        return await db.ActiveGuildFeatures.AnyAsync(f =>
             f.GuildId == guildId && applicable.Contains(f.Feature) && f.Audience == audience && f.GuildAllianceId == guildAllianceId);
     }
 
@@ -68,7 +69,7 @@ public class GuildFeatureService(IDbContextFactory<HoshiBotDbContext> dbFactory)
     public async Task<List<ulong>> GetEnabledGuildIdsAsync(GuildFeature feature, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.GuildEnabledFeatures
+        return await db.ActiveGuildFeatures
             .Where(f => f.Feature == feature)
             .Select(f => f.GuildId)
             .Distinct()
@@ -81,7 +82,7 @@ public class GuildFeatureService(IDbContextFactory<HoshiBotDbContext> dbFactory)
     public async Task<HashSet<GuildAudience>> GetEnabledAudiencesAsync(ulong guildId, GuildFeature feature)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        return (await db.GuildEnabledFeatures
+        return (await db.ActiveGuildFeatures
             .Where(f => f.GuildId == guildId && f.Feature == feature)
             .Select(f => f.Audience)
             .ToListAsync())
@@ -92,7 +93,7 @@ public class GuildFeatureService(IDbContextFactory<HoshiBotDbContext> dbFactory)
     public async Task<HashSet<int>> GetEnabledAllianceIdsAsync(ulong guildId, GuildFeature feature)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        return (await db.GuildEnabledFeatures
+        return (await db.ActiveGuildFeatures
             .Where(f => f.GuildId == guildId && f.Feature == feature && f.Audience == GuildAudience.Alliance && f.GuildAllianceId != null)
             .Select(f => f.GuildAllianceId!.Value)
             .ToListAsync())
@@ -105,7 +106,7 @@ public class GuildFeatureService(IDbContextFactory<HoshiBotDbContext> dbFactory)
     public async Task<HashSet<(GuildFeature Feature, GuildAudience Audience, int? GuildAllianceId)>> GetEnabledAsync(ulong guildId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        return (await db.GuildEnabledFeatures
+        return (await db.ActiveGuildFeatures
             .Where(f => f.GuildId == guildId)
             .Select(f => new { f.Feature, f.Audience, f.GuildAllianceId })
             .ToListAsync())
@@ -121,7 +122,7 @@ public class GuildFeatureService(IDbContextFactory<HoshiBotDbContext> dbFactory)
     public async Task<HashSet<GuildFeature>> GetDisabledAsync(ulong guildId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var enabledByFeature = (await db.GuildEnabledFeatures
+        var enabledByFeature = (await db.ActiveGuildFeatures
             .Where(f => f.GuildId == guildId)
             .Select(f => new { f.Feature, f.Audience })
             .ToListAsync())
@@ -138,6 +139,35 @@ public class GuildFeatureService(IDbContextFactory<HoshiBotDbContext> dbFactory)
         }
 
         return disabled;
+    }
+
+    // Switches one audience on or off for the guild. Its feature rows are kept either way; while the
+    // audience is off they count as disabled (HoshiBotDbContext.ActiveGuildFeatures).
+    //
+    // Switching on restamps EnabledAt, for the reason that field gives: turning it back on means start
+    // again. Without it, Boarding would DM everyone who joined while the audience was off. Stamped
+    // before the audience becomes active, so no job can see the old date.
+    public async Task<GuildAudience> SetAudienceAsync(ulong guildId, GuildAudience audience, bool enabled)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var settings = await db.GuildSettings.FirstOrDefaultAsync(s => s.GuildId == guildId);
+        if (settings is null)
+        {
+            settings = new GuildSettings { GuildId = guildId };
+            db.GuildSettings.Add(settings);
+        }
+
+        if (enabled && !settings.Audiences.HasFlag(audience))
+        {
+            var now = DateTimeOffset.UtcNow;
+            await db.GuildEnabledFeatures
+                .Where(f => f.GuildId == guildId && f.Audience == audience)
+                .ExecuteUpdateAsync(u => u.SetProperty(f => f.EnabledAt, now));
+        }
+
+        settings.Audiences = enabled ? settings.Audiences | audience : settings.Audiences & ~audience;
+        await db.SaveChangesAsync();
+        return settings.Audiences;
     }
 
     public async Task SetEnabledAsync(ulong guildId, GuildFeature feature, GuildAudience audience, int? guildAllianceId, bool enabled)

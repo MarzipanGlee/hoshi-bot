@@ -115,7 +115,7 @@ else
 
         // The guilds that run MemberLore, that this user is actually a member of (checked bot-side, so
         // we never need the user's OAuth token inside the circuit).
-        var guildIds = await db.GuildEnabledFeatures
+        var guildIds = await db.ActiveGuildFeatures
             .Where(f => f.Feature == GuildFeature.MemberLore)
             .Select(f => f.GuildId)
             .Distinct()

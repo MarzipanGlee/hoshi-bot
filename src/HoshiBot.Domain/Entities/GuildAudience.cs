@@ -1,10 +1,10 @@
 namespace HoshiBot.Domain.Entities;
 
-// UX filtering only — decides what the Setup Wizard and Features page show by default, never
-// blocks a GuildFeature from being enabled regardless of audience. A guild can be any
-// combination (e.g. an alliance that also tracks a whole server), so this is a flags enum,
-// not a mutually-exclusive choice. None means "hasn't been set yet" — treated the same as
-// "show everything unfiltered", never as "show nothing".
+// Which audiences a guild serves. Decides what the Setup Wizard and the navigation offer, and
+// whether a feature runs: a feature switched on under an audience the guild has off counts as off
+// (HoshiBotDbContext.ActiveGuildFeatures). A guild can be any combination (e.g. an alliance that
+// also tracks a whole server), so this is a flags enum, not a mutually-exclusive choice. None
+// means no audience is on, so only guild-wide features run.
 [Flags]
 public enum GuildAudience
 {

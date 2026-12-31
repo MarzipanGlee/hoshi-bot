@@ -49,7 +49,7 @@ public sealed class FeatureSettingsSnapshot
                 .ToListAsync())
             .ToDictionary(s => (s.Feature, s.Audience, s.GuildAllianceId, s.Key), s => s.Value);
 
-        var enabled = (await db.GuildEnabledFeatures.AsNoTracking()
+        var enabled = (await db.ActiveGuildFeatures.AsNoTracking()
                 .Where(f => f.GuildId == guildId)
                 .Select(f => new { f.Feature, f.Audience, f.GuildAllianceId })
                 .ToListAsync())

@@ -61,7 +61,7 @@ public class OllamaWarmupService(
         var db = scope.ServiceProvider.GetRequiredService<HoshiBotDbContext>();
         var settings = scope.ServiceProvider.GetRequiredService<GuildFeatureSettingsService>();
 
-        var guildIds = await db.GuildEnabledFeatures
+        var guildIds = await db.ActiveGuildFeatures
             .Where(f => f.Feature == GuildFeature.AiChat)
             .Select(f => f.GuildId)
             .Distinct()

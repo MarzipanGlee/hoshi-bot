@@ -66,7 +66,7 @@ public class BoardingHandler(IServiceScopeFactory scopeFactory, ILogger<Boarding
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<HoshiBotDbContext>();
 
-            var enabled = (await db.GuildEnabledFeatures
+            var enabled = (await db.ActiveGuildFeatures
                 .Where(f => f.GuildId == user.GuildId && f.Feature == GuildFeature.Boarding)
                 .Select(f => new { f.Audience, f.GuildAllianceId })
                 .ToListAsync())

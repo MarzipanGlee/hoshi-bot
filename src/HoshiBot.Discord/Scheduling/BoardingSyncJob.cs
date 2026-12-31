@@ -194,7 +194,7 @@ public class BoardingSyncJob(
     // ---- Shared ------------------------------------------------------------------------------
 
     private async Task<List<BoardingScopes.Scope>> EnabledScopesAsync(ulong guildId) =>
-        (await db.GuildEnabledFeatures
+        (await db.ActiveGuildFeatures
             .Where(f => f.GuildId == guildId && f.Feature == GuildFeature.Boarding)
             .Select(f => new { f.Audience, f.GuildAllianceId })
             .ToListAsync())
@@ -202,7 +202,7 @@ public class BoardingSyncJob(
         .ToList();
 
     private async Task<Dictionary<BoardingScopes.Scope, DateTimeOffset>> CutoffsAsync(ulong guildId) =>
-        (await db.GuildEnabledFeatures
+        (await db.ActiveGuildFeatures
             .Where(f => f.GuildId == guildId && f.Feature == GuildFeature.Boarding && f.EnabledAt != null)
             .Select(f => new { f.Audience, f.GuildAllianceId, f.EnabledAt })
             .ToListAsync())

@@ -42,7 +42,7 @@ public class MemberInterviewInviteJob(
     {
         // Every scope the feature is on for. It used to be the alliance links alone, which is all
         // there was when Member Lore was an alliance-only feature.
-        var scopes = (await db.GuildEnabledFeatures
+        var scopes = (await db.ActiveGuildFeatures
             .Where(f => f.GuildId == guildId && f.Feature == GuildFeature.MemberLore)
             .Select(f => new { f.Audience, f.GuildAllianceId })
             .ToListAsync(cancellationToken))
