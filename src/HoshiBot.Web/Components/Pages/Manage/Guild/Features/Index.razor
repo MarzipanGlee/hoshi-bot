@@ -32,6 +32,11 @@
             </div>
         </div>
 
+        @if (!audienceOn)
+        {
+            <AudienceOffHint GuildId="@GuildId" />
+        }
+
         @if (visibleFeatures.Count == 0)
         {
             <p class="text-muted mt-4">@Msg.WebGuild.NoFeaturesAvailable(Lang)</p>
@@ -115,6 +120,7 @@
     // cached per guild (see GuildPermissionSnapshotService).
     private GuildPermissionSnapshot permissionSnapshot = GuildPermissionSnapshot.Unavailable;
     private bool hideInactive;
+    private bool audienceOn = true;
 
     private bool DependenciesSatisfied(GuildFeature feature) =>
         !dependencyStates.TryGetValue(feature, out var states) || states.All(s => s.Satisfied);
@@ -240,9 +246,14 @@
         var features = FeatureCatalog.All.Where(f => f.RelevantAudiences().HasFlag(audience))
             .OrderBy(f => f.Title(Lang), StringComparer.OrdinalIgnoreCase)
             .ToList();
+        audienceOn = true;
         foreach (var feature in features)
         {
-            if (!snapshot.IsEnabled(feature.Feature, audience, Scope))
+            // The card shows the switch position, not whether the feature runs — the hint above the
+            // cards covers an audience that is off.
+            var state = snapshot.State(feature.Feature, audience, Scope);
+            audienceOn = state.AudienceOn;
+            if (!state.SwitchedOn)
                 continue;
 
             enabledFeatures.Add(feature.Feature);

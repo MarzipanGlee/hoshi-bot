@@ -6,7 +6,8 @@ namespace HoshiBot.Data;
 
 // Presence of a GuildEnabledFeature row means "on" for that guild+audience — absence means
 // disabled (the default). A row under an audience the guild has switched off counts as disabled too:
-// every read here goes through HoshiBotDbContext.ActiveGuildFeatures. Used both to gate feature
+// GetStateAsync answers for one scope (FeatureState), the list reads below go through
+// HoshiBotDbContext.ActiveGuildFeatures. Used both to gate feature
 // entry points and to filter which Command Bridge hub buttons get posted for a guild.
 //
 // Single-audience features (7 of 14) have only one possible Audience value
@@ -19,13 +20,26 @@ namespace HoshiBot.Data;
 // per-audience settings plan's phased build sequence.
 public class GuildFeatureService(IDbContextFactory<HoshiBotDbContext> dbFactory)
 {
-    public async Task<bool> IsEnabledAsync(ulong guildId, GuildFeature feature, GuildAudience audience, int? guildAllianceId)
+    // The current state of one feature in one exact scope: whether it runs, and if not, why.
+    public async Task<FeatureState> GetStateAsync(ulong guildId, GuildFeature feature, GuildAudience audience, int? guildAllianceId)
     {
         FeatureScopeGuard.Validate(audience, guildAllianceId);
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await db.ActiveGuildFeatures.AnyAsync(f =>
-            f.GuildId == guildId && f.Feature == feature && f.Audience == audience && f.GuildAllianceId == guildAllianceId);
+        // From DiscordGuilds, so a guild without a settings row still gets an answer in one query.
+        var row = await db.DiscordGuilds
+            .Where(g => g.Id == guildId)
+            .Select(g => new
+            {
+                SwitchedOn = db.GuildEnabledFeatures.Any(f =>
+                    f.GuildId == guildId && f.Feature == feature && f.Audience == audience && f.GuildAllianceId == guildAllianceId),
+                Served = db.GuildSettings.Where(s => s.GuildId == guildId).Select(s => (GuildAudience?)s.Audiences).FirstOrDefault(),
+            })
+            .FirstOrDefaultAsync();
+        return FeatureState.For(row?.SwitchedOn ?? false, audience, row?.Served ?? GuildAudience.None);
     }
+
+    public async Task<bool> IsEnabledAsync(ulong guildId, GuildFeature feature, GuildAudience audience, int? guildAllianceId) =>
+        (await GetStateAsync(guildId, feature, audience, guildAllianceId)).IsActive;
 
     // True when at least one of these features is on for this EXACT scope — "does anything here
     // actually read that setting?", which is what decides whether a shared-setting card is worth

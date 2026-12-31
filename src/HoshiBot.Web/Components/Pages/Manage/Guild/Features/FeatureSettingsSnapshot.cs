@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace HoshiBot.Web.Components.Pages.Manage.Guild.Features;
 
 // A one-shot in-memory snapshot of a guild's feature settings / enablement / channels, loaded once
-// (5 bulk queries). The Features page passes it into FeatureModuleContext so the per-feature
+// (6 bulk queries). The Features page passes it into FeatureModuleContext so the per-feature
 // IsConfiguredAsync + dependency checks read memory instead of firing ~40-100 single-row queries
 // (each opening its own DbContext). Single-feature callers (FeatureSettings.razor, the toggle
 // handler) pass no snapshot and fall back to the live services.
@@ -13,20 +13,24 @@ public sealed class FeatureSettingsSnapshot
 {
     private readonly Dictionary<(GuildFeature, GuildAudience, int?, string), List<ulong>> _snowflakes;
     private readonly Dictionary<(GuildFeature, GuildAudience, int?, string), string> _texts;
-    private readonly HashSet<(GuildFeature, GuildAudience, int?)> _enabled;
+    // Every switch that is on, active or not; State() adds the audience.
+    private readonly HashSet<(GuildFeature Feature, GuildAudience Audience, int? GuildAllianceId)> _switchedOn;
+    private readonly GuildAudience _served;
     private readonly HashSet<(GuildAlertChannelKind, GuildAudience)> _alertChannels;
     private readonly HashSet<(GuildFeature, GuildAudience)> _featureChannels;
 
     private FeatureSettingsSnapshot(
         Dictionary<(GuildFeature, GuildAudience, int?, string), List<ulong>> snowflakes,
         Dictionary<(GuildFeature, GuildAudience, int?, string), string> texts,
-        HashSet<(GuildFeature, GuildAudience, int?)> enabled,
+        HashSet<(GuildFeature, GuildAudience, int?)> switchedOn,
+        GuildAudience served,
         HashSet<(GuildAlertChannelKind, GuildAudience)> alertChannels,
         HashSet<(GuildFeature, GuildAudience)> featureChannels)
     {
         _snowflakes = snowflakes;
         _texts = texts;
-        _enabled = enabled;
+        _switchedOn = switchedOn;
+        _served = served;
         _alertChannels = alertChannels;
         _featureChannels = featureChannels;
     }
@@ -49,12 +53,16 @@ public sealed class FeatureSettingsSnapshot
                 .ToListAsync())
             .ToDictionary(s => (s.Feature, s.Audience, s.GuildAllianceId, s.Key), s => s.Value);
 
-        var enabled = (await db.ActiveGuildFeatures.AsNoTracking()
+        var switchedOn = (await db.GuildEnabledFeatures.AsNoTracking()
                 .Where(f => f.GuildId == guildId)
                 .Select(f => new { f.Feature, f.Audience, f.GuildAllianceId })
                 .ToListAsync())
             .Select(f => (f.Feature, f.Audience, f.GuildAllianceId))
             .ToHashSet();
+
+        var served = await db.GuildSettings.Where(s => s.GuildId == guildId)
+            .Select(s => s.Audiences)
+            .FirstOrDefaultAsync();
 
         var alertChannels = (await db.GuildAlertChannels.AsNoTracking()
                 .Where(c => c.GuildId == guildId)
@@ -70,7 +78,7 @@ public sealed class FeatureSettingsSnapshot
             .Select(c => (c.Feature, c.Audience))
             .ToHashSet();
 
-        return new FeatureSettingsSnapshot(snowflakes, texts, enabled, alertChannels, featureChannels);
+        return new FeatureSettingsSnapshot(snowflakes, texts, switchedOn, served, alertChannels, featureChannels);
     }
 
     // Mirrors GuildFeatureSettingsService.GetSnowflakeAsync's singular read (first value for the key).
@@ -82,15 +90,22 @@ public sealed class FeatureSettingsSnapshot
     public string? GetText(GuildFeature feature, GuildAudience audience, int? guildAllianceId, string key) =>
         _texts.GetValueOrDefault((feature, audience, guildAllianceId, key));
 
+    // Mirrors GuildFeatureService.GetStateAsync.
+    public FeatureState State(GuildFeature feature, GuildAudience audience, int? guildAllianceId) =>
+        FeatureState.For(_switchedOn.Contains((feature, audience, guildAllianceId)), audience, _served);
+
     public bool IsEnabled(GuildFeature feature, GuildAudience audience, int? guildAllianceId) =>
-        _enabled.Contains((feature, audience, guildAllianceId));
+        State(feature, audience, guildAllianceId).IsActive;
+
+    private IEnumerable<(GuildFeature Feature, GuildAudience Audience, int? GuildAllianceId)> Active(GuildFeature feature) =>
+        _switchedOn.Where(e => e.Feature == feature && FeatureState.For(true, e.Audience, _served).IsActive);
 
     public HashSet<GuildAudience> GetEnabledAudiences(GuildFeature feature) =>
-        _enabled.Where(e => e.Item1 == feature).Select(e => e.Item2).ToHashSet();
+        Active(feature).Select(e => e.Audience).ToHashSet();
 
     public HashSet<int> GetEnabledAllianceIds(GuildFeature feature) =>
-        _enabled.Where(e => e.Item1 == feature && e.Item2 == GuildAudience.Alliance && e.Item3 is not null)
-            .Select(e => e.Item3!.Value)
+        Active(feature).Where(e => e.Audience == GuildAudience.Alliance && e.GuildAllianceId is not null)
+            .Select(e => e.GuildAllianceId!.Value)
             .ToHashSet();
 
     public bool HasAlertChannel(GuildAlertChannelKind kind, GuildAudience audience) =>

@@ -82,6 +82,12 @@ public static partial class Msg
         public static string PermissionsUnknownBadge(Language lang) =>
             MessageCatalog.Format(lang, "Web.Guild.PermissionsUnknownBadge");
 
+        public static string AudienceOffAlert(Language lang) =>
+            MessageCatalog.Format(lang, "Web.Guild.AudienceOffAlert");
+
+        public static string AudienceOffLink(Language lang) =>
+            MessageCatalog.Format(lang, "Web.Guild.AudienceOffLink");
+
         public static string PermissionsMissingAlert(Language lang) =>
             MessageCatalog.Format(lang, "Web.Guild.PermissionsMissingAlert");
 

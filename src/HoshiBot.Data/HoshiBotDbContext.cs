@@ -118,6 +118,7 @@ public class HoshiBotDbContext(DbContextOptions<HoshiBotDbContext> options) : Db
     // The features that are really on: switched on AND under an audience the guild serves
     // (GuildSettings.Audiences). Switching an audience off keeps its rows, so switching it back on
     // restores the setup. Guild-wide features belong to no selectable audience and always count.
+    // The SQL form of FeatureState.IsActive; the two must agree.
     public IQueryable<GuildEnabledFeature> ActiveGuildFeatures => GuildEnabledFeatures.Where(f =>
         f.Audience == GuildAudience.Guild
         || GuildSettings.Any(s => s.GuildId == f.GuildId && (s.Audiences & f.Audience) != GuildAudience.None));

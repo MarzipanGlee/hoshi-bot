@@ -30,6 +30,11 @@
         <h1>@descriptor.Title(Lang)</h1>
         <p>@descriptor.Description(Lang)</p>
 
+        @if (!audienceOn)
+        {
+            <AudienceOffHint GuildId="@GuildId" />
+        }
+
         @if (dependencies.Count > 0)
         {
             <div class="alert @(dependencies.All(d => d.Satisfied) ? "alert-secondary" : "alert-warning")">
@@ -87,6 +92,7 @@
     private IFeatureModule? descriptor;
     private IDictionary<string, object>? editorParameters;
     private bool needsAllianceLink;
+    private bool audienceOn = true;
     private string editorKey = "";
 
     // The audience/alliance the editor is rendering for — kept so the dependency block can build
@@ -174,6 +180,7 @@
 
         resolvedAudience = effectiveAudience;
         resolvedAllianceId = guildAllianceId;
+        audienceOn = (await FeatureService.GetStateAsync(ParsedGuildId, descriptor.Feature, effectiveAudience, guildAllianceId)).AudienceOn;
         var depContext = new FeatureModuleContext(FeatureService, SettingsService, DbFactory);
         dependencies = await descriptor.GetDependencyStatesAsync(ParsedGuildId, effectiveAudience, guildAllianceId, depContext);
         permissionStatus = (await PermissionSnapshots.GetAsync(ParsedGuildId))

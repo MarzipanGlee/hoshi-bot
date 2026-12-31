@@ -49,7 +49,10 @@ public abstract class FeatureEditorBase : ComponentBase
     // features, or the feature's one relevant audience otherwise.
     protected GuildAudience ResolvedAudience => Audience ?? GuildFeatureAudiences.SingleAudience(Feature);
 
-    protected bool Enabled { get; private set; }
+    // State.IsActive says whether the feature runs; Enabled is only the switch position, so the
+    // switch still shows and edits the real value while the audience is off.
+    protected FeatureState State { get; private set; }
+    protected bool Enabled => State.SwitchedOn;
     protected GuildSettings Settings { get; private set; } = new();
 
     // This scope's alliance tag, or empty for a scope that has none. Loaded here rather than by each
@@ -66,7 +69,7 @@ public abstract class FeatureEditorBase : ComponentBase
 
     protected override async Task OnInitializedAsync()
     {
-        Enabled = await FeatureService.IsEnabledAsync(GuildId, Feature, ResolvedAudience, GuildAllianceId);
+        State = await FeatureService.GetStateAsync(GuildId, Feature, ResolvedAudience, GuildAllianceId);
 
         await using var db = await DbFactory.CreateDbContextAsync();
         Settings = await db.GuildSettings.AsNoTracking().FirstOrDefaultAsync(s => s.GuildId == GuildId)
@@ -108,7 +111,7 @@ public abstract class FeatureEditorBase : ComponentBase
     protected async Task ToggleEnabledAsync(bool enabled)
     {
         await FeatureService.SetEnabledAsync(GuildId, Feature, ResolvedAudience, GuildAllianceId, enabled);
-        Enabled = enabled;
+        State = State with { SwitchedOn = enabled };
     }
 
     protected async Task SaveAsync(Action<GuildSettings> apply)

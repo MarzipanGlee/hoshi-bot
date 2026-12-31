@@ -31,7 +31,7 @@
 
             <div>
                 <button class="btn btn-primary btn-sm" @onclick="() => PublishAsync(bridge)"
-                        disabled="@(!Enabled || ParseId(channelInputs[bridge]) is null || IsBusy(bridge))">
+                        disabled="@(!State.IsActive || ParseId(channelInputs[bridge]) is null || IsBusy(bridge))">
                     @Msg.WebCommandBridge.Publish(Lang)
                 </button>
                 @if (statuses.TryGetValue(bridge, out var status))

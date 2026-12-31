@@ -688,6 +688,8 @@
   "Web.Guild.PermissionsMissingBadge": "{icon:Text.Warning} Missing permissions",
   "Web.Guild.PermissionsChannelGoneBadge": "{icon:Text.Warning} Channel gone",
   "Web.Guild.PermissionsUnknownBadge": "Permissions unknown",
+  "Web.Guild.AudienceOffAlert": "This audience is switched off, so its features don't run. You can still change their settings.",
+  "Web.Guild.AudienceOffLink": "Switch the audience on",
   "Web.Guild.PermissionsMissingAlert": "Hoshi is missing Discord permissions this feature needs, so it won't work fully until they're granted.",
   "Web.Guild.PermissionsCheckLink": "Open the permission check",
   "Web.Guild.NeedsSetupSubtitle": "Needs setup",

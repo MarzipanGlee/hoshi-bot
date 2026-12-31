@@ -688,6 +688,8 @@
   "Web.Guild.PermissionsMissingBadge": "{icon:Text.Warning} Fehlende Rechte",
   "Web.Guild.PermissionsChannelGoneBadge": "{icon:Text.Warning} Kanal fehlt",
   "Web.Guild.PermissionsUnknownBadge": "Rechte unbekannt",
+  "Web.Guild.AudienceOffAlert": "Diese Zielgruppe ist ausgeschaltet, deshalb laufen ihre Features nicht. Die Einstellungen kannst du trotzdem ändern.",
+  "Web.Guild.AudienceOffLink": "Zielgruppe einschalten",
   "Web.Guild.PermissionsMissingAlert": "Hoshi fehlen Discord-Rechte, die diese Funktion braucht — sie läuft erst vollständig, wenn sie vergeben sind.",
   "Web.Guild.PermissionsCheckLink": "Zur Rechteprüfung",
   "Web.Guild.NeedsSetupSubtitle": "Einrichtung nötig",
