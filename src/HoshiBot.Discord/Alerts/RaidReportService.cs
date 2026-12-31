@@ -217,7 +217,11 @@ public class RaidReportService(
     private static string FormatRaid(Alert raid, Language lang)
     {
         var when = $"<t:{raid.TriggeredAt.ToUnixTimeSeconds()}:F>";
-        var duration = RaidReportScheduler.FormatDuration(raid.TerminatedAt!.Value - raid.TriggeredAt);
+        // No terminator means the 24h safety net ended it: that is when the bot gave up, not how long
+        // the raid lasted.
+        var duration = raid.TerminatedByDiscordUserId is null
+            ? Msg.Raid.ReportNotEnded(lang)
+            : RaidReportScheduler.FormatDuration(raid.TerminatedAt!.Value - raid.TriggeredAt);
         var system = raid.StfcSystem?.Name ?? raid.Detail ?? "?";
 
         return string.IsNullOrWhiteSpace(raid.Attacker)

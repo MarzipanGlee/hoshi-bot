@@ -39,6 +39,10 @@ public static partial class Msg
 
         // One bullet per raid. The attacker is optional on a report, so it gets its own string
         // rather than an empty " von **" tail.
+        // Stands in for the duration when nobody ended the alert.
+        public static string ReportNotEnded(Language lang) =>
+            MessageCatalog.Format(lang, "Raid.ReportNotEnded");
+
         public static string ReportEntry(Language lang, string when, string duration, string system) =>
             MessageCatalog.Format(lang, "Raid.ReportEntry", ("when", when), ("duration", duration), ("system", system));
 

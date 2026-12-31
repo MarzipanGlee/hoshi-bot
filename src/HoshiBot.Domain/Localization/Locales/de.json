@@ -56,6 +56,7 @@
   "Raid.ReportShieldHint": "Schilderinnerung",
   "Raid.ReportShieldHintRaids": "Bitte achtet besser auf Eure Schilde und nutzt zur Unterstützung die Schilderinnerung auf der {channel}.",
   "Raid.ReportShieldHintNone": "Ich unterstütze Euch weiterhin gerne bei der Aufrechterhaltung der Schilddisziplin mit der Schilderinnerung auf der {channel}.",
+  "Raid.ReportNotEnded": "nicht beendet",
   "Raid.ReportEntry": "- {when} ({duration}) in *{system}*",
   "Raid.ReportEntryAttacker": "- {when} ({duration}) in *{system}* von *{attacker}*",
   "ChannelName.CommandBridge": "kommandobrücke",

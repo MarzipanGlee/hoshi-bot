@@ -56,6 +56,7 @@
   "Raid.ReportShieldHint": "Shield reminder",
   "Raid.ReportShieldHintRaids": "Please keep a closer eye on your shields, and use the shield reminder on the {channel} to help.",
   "Raid.ReportShieldHintNone": "I'll gladly keep supporting your shield discipline with the shield reminder on the {channel}.",
+  "Raid.ReportNotEnded": "not ended",
   "Raid.ReportEntry": "- {when} ({duration}) in *{system}*",
   "Raid.ReportEntryAttacker": "- {when} ({duration}) in *{system}* by *{attacker}*",
   "ChannelName.CommandBridge": "command-bridge",
