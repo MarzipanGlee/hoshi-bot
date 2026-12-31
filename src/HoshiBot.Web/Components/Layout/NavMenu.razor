@@ -49,8 +49,9 @@
                         }
                     </NavMenuGroup>
 
-                    @* One group per linked alliance — a coalition guild has several. *@
-                    @foreach (var link in AllianceContext.Alliances)
+                    @* One group per linked alliance — a coalition guild has several. None while the
+                       Alliance audience is off: its features don't run then, like the groups below. *@
+                    @foreach (var link in guildAudiences.HasFlag(GuildAudience.Alliance) ? AllianceContext.Alliances : [])
                     {
                         <NavMenuGroup Title="@AllianceGroupTitle(link)" Icon="oi-star" IconContent="@AllianceEmblemIcon(link)" Active="@IsAllianceGroupActive(link.Id)">
                             @foreach (var ap in AllianceAdminPages.All)
