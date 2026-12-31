@@ -29,7 +29,7 @@ public class TerritoryCaptureSchedulerTests
 
         Assert.NotNull(window);
         Assert.Equal(new DateTimeOffset(2026, 7, 6, 19, 0, 0, TimeSpan.Zero), window.Value.Start);
-        Assert.Equal(new DateTimeOffset(2026, 7, 6, 20, 30, 0, TimeSpan.Zero), window.Value.End);
+        Assert.Equal(new DateTimeOffset(2026, 7, 6, 20, 0, 0, TimeSpan.Zero), window.Value.End);
     }
 
     [Fact]

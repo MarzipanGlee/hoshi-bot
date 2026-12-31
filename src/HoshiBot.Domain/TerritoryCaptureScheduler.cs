@@ -25,15 +25,14 @@ public static class TerritoryCaptureScheduler
     public static bool IsDailyDigestDue(DateTimeOffset nowInZone, TimeOnly dailyLocalTime) =>
         TimeOnly.FromDateTime(nowInZone.DateTime) >= dailyLocalTime;
 
-    // 1->30, 2->45, 3->60 ported from territories-common.yag's $tierDuration. 4->90 is an
-    // unconfirmed placeholder — Qoda is the first Tier 4 zone seen and its real duration
-    // isn't known yet; update once confirmed.
+    // 1->30, 2->45, 3->60 ported from territories-common.yag's $tierDuration. 4->60 is Qoda, the
+    // only Tier 4 zone, per takeover_periods in territory.lol's static_{eu,us,apac}.json.
     private static readonly Dictionary<int, int> TierDurationMinutes = new()
     {
         [1] = 30,
         [2] = 45,
         [3] = 60,
-        [4] = 90,
+        [4] = 60,
     };
 
     // The anchor weekday (see TcWeekStartWeekday) that starts the TC week containing the given
