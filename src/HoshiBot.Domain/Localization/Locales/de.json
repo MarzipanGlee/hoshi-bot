@@ -18,6 +18,8 @@
   "Alert.RaidEndedBody": "Commander, der Raid Alarm von Commander **{target}** wurde beendet. Besten Dank für die Unterstützung!",
   "Alert.RaidEndedPublic": "Raid Alarm für {target} beendet.",
   "Alert.FieldEnded": "Beendet",
+  "Alert.EndedAutomaticallyValue": "<t:{time}:f>, automatisch nach 24 Stunden",
+  "Alert.RaidAlreadyEnded": "Dieser Raid Alarm war bereits beendet. Ich habe die Meldung aktualisiert.",
   "Bridge.RaidConfirmIntro": "Commander {commander}, sind die folgenden Angaben korrekt?\n\n{summary}",
   "Bridge.RaidConfirmWarning": "⚠️ Wenn Du auf Ja klickst, geht ein Alarm an die Allianz und die Freunde raus!",
   "Bridge.RaidConfirmTestNote": "🧪 Du hast Dich selbst gemeldet, das ist also ein Testlauf: Du erhältst zwei DMs, an alle anderen geht nichts raus.",

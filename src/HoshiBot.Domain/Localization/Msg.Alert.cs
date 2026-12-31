@@ -74,6 +74,9 @@ public static partial class Msg
         public static string RaidEnded(Language lang, string commander) =>
             MessageCatalog.Format(lang, "Alert.RaidEnded", ("commander", commander));
 
+        public static string RaidAlreadyEnded(Language lang) =>
+            MessageCatalog.Format(lang, "Alert.RaidAlreadyEnded");
+
         // What replaces the alarm in the public channel once it is over.
         public static string RaidEndedTitle(Language lang) =>
             MessageCatalog.Format(lang, "Alert.RaidEndedTitle");
@@ -86,6 +89,10 @@ public static partial class Msg
 
         public static string FieldEnded(Language lang) =>
             MessageCatalog.Format(lang, "Alert.FieldEnded");
+
+        // Stands in for ReportedByValue when the 24h safety net ended the alert, not a person.
+        public static string EndedAutomaticallyValue(Language lang, long time) =>
+            MessageCatalog.Format(lang, "Alert.EndedAutomaticallyValue", ("time", time));
 
         public static string NoStationHousing(Language lang, string system) =>
             MessageCatalog.Format(lang, "Alert.NoStationHousing", ("system", system));

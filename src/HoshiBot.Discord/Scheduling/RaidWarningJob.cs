@@ -4,6 +4,7 @@ using HoshiBot.Discord.Notifications;
 using HoshiBot.Domain.Entities;
 using HoshiBot.Domain.Localization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NetCord;
 using NetCord.Rest;
 using Quartz;
@@ -13,7 +14,7 @@ namespace HoshiBot.Discord.Scheduling;
 // Re-pings the target of each active raid alert via DM every 15 minutes, and
 // auto-terminates alerts older than 24h — the safety-net behavior ported from
 // terminate-raid-warnings.yag, now automatic instead of an admin-run command.
-public class RaidWarningJob(HoshiBotDbContext db, NotificationDispatcher dispatcher, EmbedBranding embedBranding, GuildFeatureService featureService, LanguageResolver languageResolver) : IJob
+public class RaidWarningJob(HoshiBotDbContext db, NotificationDispatcher dispatcher, EmbedBranding embedBranding, GuildFeatureService featureService, LanguageResolver languageResolver, AlertService alertService, ILogger<RaidWarningJob> logger) : IJob
 {
     private static readonly TimeSpan AutoTerminateAfter = TimeSpan.FromHours(24);
     private static readonly TimeSpan ReminderInterval = TimeSpan.FromMinutes(15);
@@ -35,7 +36,17 @@ public class RaidWarningJob(HoshiBotDbContext db, NotificationDispatcher dispatc
 
             if (now - alert.TriggeredAt >= AutoTerminateAfter)
             {
-                alert.TerminatedAt = now;
+                try
+                {
+                    await alertService.AutoEndRaidAsync(alert, now);
+                }
+                catch (RestException ex)
+                {
+                    // Already ended in the database; one failed edit must not cost the other
+                    // commanders their reminders. Pressing End on the post re-renders it.
+                    logger.LogWarning(ex, "Could not update the posts of auto-ended raid alert {AlertId}", alert.Id);
+                }
+
                 continue;
             }
 

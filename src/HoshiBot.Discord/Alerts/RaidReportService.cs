@@ -92,8 +92,9 @@ public class RaidReportService(
 
         // The window is the alliance's local week, converted to absolute instants for the query —
         // a raid at 23:30 local on Sunday belongs to this report, not next week's.
-        var start = new DateTimeOffset(weekStart.ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(weekStart.ToDateTime(TimeOnly.MinValue)));
-        var endExclusive = new DateTimeOffset(weekEnd.AddDays(1).ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(weekEnd.AddDays(1).ToDateTime(TimeOnly.MinValue)));
+        // ToUniversalTime because Npgsql rejects any timestamptz parameter with a non-zero offset.
+        var start = new DateTimeOffset(weekStart.ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(weekStart.ToDateTime(TimeOnly.MinValue))).ToUniversalTime();
+        var endExclusive = new DateTimeOffset(weekEnd.AddDays(1).ToDateTime(TimeOnly.MinValue), zone.GetUtcOffset(weekEnd.AddDays(1).ToDateTime(TimeOnly.MinValue))).ToUniversalTime();
 
         var lang = await languageResolver.ForAllianceAsync(alliance.Id);
 

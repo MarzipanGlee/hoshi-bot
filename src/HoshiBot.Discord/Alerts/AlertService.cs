@@ -215,7 +215,7 @@ public class AlertService(
         _ => "-",
     };
 
-    public async Task<string> TerminateRaidAsync(ulong guildId, ulong callerId, ulong targetId)
+    public async Task<string> TerminateRaidAsync(ulong guildId, ulong callerId, ulong targetId, ulong messageId)
     {
         var callerLang = await languageResolver.ForUserAsync(callerId, scopeGuildId: guildId);
 
@@ -226,6 +226,20 @@ public class AlertService(
             var guildUser = await gatewayClient.Rest.GetGuildUserAsync(guildId, callerId);
             if (!await seniorStaffRoles.IsSeniorStaffAsync(guildId, guildUser.RoleIds))
                 return Msg.Alert.OnlyStaffTerminate(callerLang);
+        }
+
+        // A button on the message of a raid that is already over: re-render its public posts rather
+        // than answering "nothing active" under a post that says otherwise. Looked up by message, so
+        // an old button can never end a newer raid on the same commander either.
+        var alreadyEnded = await db.Alerts
+            .Include(a => a.Notifications)
+            .Where(a => a.GuildId == guildId && a.Type == AlertType.Raid && a.TerminatedAt != null
+                && a.Notifications.Any(n => n.MessageId == messageId))
+            .FirstOrDefaultAsync();
+        if (alreadyEnded is not null)
+        {
+            await RenderRaidEndedAsync(alreadyEnded);
+            return Msg.Alert.RaidAlreadyEnded(callerLang);
         }
 
         var alert = await db.Alerts
@@ -239,8 +253,30 @@ public class AlertService(
         alert.TerminatedByDiscordUserId = callerId;
         await db.SaveChangesAsync();
 
-        var targetName = await memberNames.ResolveNameAsync(guildId, targetId);
-        var terminatorName = await memberNames.ResolveNameAsync(guildId, callerId);
+        await RenderRaidEndedAsync(alert);
+
+        return Msg.Alert.RaidEnded(callerLang, await memberNames.ResolveNameAsync(guildId, callerId));
+    }
+
+    // The 24h safety net (RaidWarningJob). Nobody ended it, so TerminatedByDiscordUserId stays null.
+    // Expects the alert tracked by this scope's DbContext, with Notifications loaded.
+    public async Task AutoEndRaidAsync(Alert alert, DateTimeOffset now)
+    {
+        alert.TerminatedAt = now;
+        await db.SaveChangesAsync();
+
+        await RenderRaidEndedAsync(alert);
+    }
+
+    // Every way a raid can end must go through here: setting TerminatedAt alone leaves the public
+    // post claiming the raid is still running, with an End button that finds nothing to end.
+    private async Task RenderRaidEndedAsync(Alert alert)
+    {
+        var guildId = alert.GuildId;
+        var targetName = await memberNames.ResolveNameAsync(guildId, alert.TargetDiscordUserId);
+        var terminatorName = alert.TerminatedByDiscordUserId is { } terminatorId
+            ? await memberNames.ResolveNameAsync(guildId, terminatorId)
+            : null;
         var reporterName = await memberNames.ResolveNameAsync(guildId, alert.TriggeredByDiscordUserId);
 
         // Each previously-sent public alert message gets edited in the language its channel's
@@ -254,21 +290,20 @@ public class AlertService(
             await dispatcher.EditPublicAsync(notification.ChannelId, notification.MessageId!.Value,
                 Msg.Alert.RaidEndedPublic(lang, targetName), endedEmbed, [EndedButtons(lang)]);
         }
-
-        return Msg.Alert.RaidEnded(callerLang, terminatorName);
     }
 
     // The alarm's replacement: what happened, who reported it and who called it off. Legacy's
     // closing card — the channel keeps a record rather than a message contradicting itself.
-    private async Task<EmbedProperties> BuildEndedEmbedAsync(ulong guildId, Language lang, string targetName, string reporterName, string terminatorName, Alert alert)
+    private async Task<EmbedProperties> BuildEndedEmbedAsync(ulong guildId, Language lang, string targetName, string reporterName, string? terminatorName, Alert alert)
     {
+        var endedAt = alert.TerminatedAt!.Value.ToUnixTimeSeconds();
         var embed = await embedBranding.BuildBrandedAsync(guildId,
             Msg.Alert.RaidEndedBody(lang, targetName), EmbedBranding.SuccessColor, Msg.Alert.RaidEndedTitle(lang));
 
         embed.Fields =
         [
             new EmbedFieldProperties { Name = Msg.Alert.FieldReported(lang), Value = Msg.Alert.ReportedByValue(lang, alert.TriggeredAt.ToUnixTimeSeconds(), reporterName), Inline = true },
-            new EmbedFieldProperties { Name = Msg.Alert.FieldEnded(lang), Value = Msg.Alert.ReportedByValue(lang, alert.TerminatedAt!.Value.ToUnixTimeSeconds(), terminatorName), Inline = true },
+            new EmbedFieldProperties { Name = Msg.Alert.FieldEnded(lang), Value = terminatorName is null ? Msg.Alert.EndedAutomaticallyValue(lang, endedAt) : Msg.Alert.ReportedByValue(lang, endedAt, terminatorName), Inline = true },
         ];
         return embed;
     }

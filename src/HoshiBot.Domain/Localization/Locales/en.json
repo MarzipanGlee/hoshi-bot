@@ -18,6 +18,8 @@
   "Alert.RaidEndedBody": "Commander, the raid alert for Commander **{target}** has been ended. Many thanks for the support!",
   "Alert.RaidEndedPublic": "Raid alert for {target} ended.",
   "Alert.FieldEnded": "Ended",
+  "Alert.EndedAutomaticallyValue": "<t:{time}:f>, automatically after 24 hours",
+  "Alert.RaidAlreadyEnded": "This raid alert had already ended. I have updated the post.",
   "Bridge.RaidConfirmIntro": "Commander {commander}, are these details correct?\n\n{summary}",
   "Bridge.RaidConfirmWarning": "⚠️ If you click Yes, an alert goes out to the alliance and the friends server!",
   "Bridge.RaidConfirmTestNote": "🧪 You reported yourself, so this is a rehearsal: you'll get two DMs and nothing is sent to anyone else.",

@@ -215,7 +215,7 @@ public class CommandBridgeButtonModule(AlertService alertService, ReadReceiptSer
 
     [ComponentInteraction("raid-terminate")]
     public Task TerminateRaid(ulong guildId, ulong targetUserId) =>
-        Context.Interaction.SendDelayedEmbedAsync(embedBranding, guildId, () => alertService.TerminateRaidAsync(guildId, Context.User.Id, targetUserId));
+        Context.Interaction.SendDelayedEmbedAsync(embedBranding, guildId, () => alertService.TerminateRaidAsync(guildId, Context.User.Id, targetUserId, Context.Message.Id));
 
     [ComponentInteraction("shield-reminder-terminate")]
     public Task TerminateShieldReminder(ulong guildId) =>
