@@ -10,6 +10,7 @@
 <p>
     The Territory Capture service catalog and the per-server zone→service mapping, synced from
     territory.lol. Drives the per-zone service list in the TC "Dienste aktivieren" reminder.
+    The same sync also updates each zone's tier and takeover times on <a href="/manage/stfc/territories">Territories</a>.
     Read-only — data comes from the sync below (only servers with a linked alliance are fetched).
 </p>
 
@@ -58,7 +59,7 @@
                 {
                     <text>
                         Synced season @result.Season: @result.ServicesUpserted services, @result.ServersSynced servers,
-                        @result.SlotsInserted slots.
+                        @result.SlotsInserted slots, @result.SchedulesChanged zone schedule changes.
                         @if (result.ServersNotFound > 0)
                         {
                             <text> @result.ServersNotFound server(s) had no data.</text>

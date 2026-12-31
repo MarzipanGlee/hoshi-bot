@@ -509,11 +509,15 @@ unchanged) and fetches `service_slots` only for servers with a linked alliance.
   `BackgroundService` in `HoshiBot.Web` that runs the sync on startup then every 12h (~twice daily),
   meta.json-gated so between-season ticks are cheap no-ops. Runs in Web (not a Host Quartz job) because
   the sync service lives in Web and Web can't reference Discord/Quartz — mirrors `StfcSystemSyncService`.
-- **Richer territory-metadata sync** (deferred) — the same `static_*.json` also carries per-region takeover
-  windows (duration/start_hour/weekday), tier, neighbours, node/system links — richer than the
-  current hardcoded `StfcTerritorySeedData` (single global weekday/time, tier-derived duration).
-  Ingesting it would let the TC scheduler move off the single-weekday model to real per-region
-  windows — a larger change touching `TerritoryCaptureScheduler`.
+- **Per-region takeover schedule — ✅ done (2026-12-31)**: the same sync now fills
+  `StfcTerritorySchedule` (weekday, start, duration per zone and region) and each zone's tier from
+  `static_{eu,us,apac}.json`, logging every change with its old value. Neighbours and node/system
+  links in those files are still not ingested.
+- **Local weekday for US/APAC alliances** (open): the capture posts print the *UTC* weekday next to
+  Discord timestamps that render in the reader's own zone. Harmless in the EU, where the two always
+  agree, but a US takeover at Sat 01:00 UTC is Friday evening locally. The daily digest's "tomorrow"
+  and the sign-off dates are UTC days too. Needs `GuildAlliance.TimeZoneId` before the first US or
+  APAC alliance uses Territory Capture.
 
 ## Territory ownership auto-sync — ✅ done (2026-07-25)
 

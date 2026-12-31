@@ -6,18 +6,26 @@
 <h1>Territories</h1>
 
 <p>
+    Takeover times are in UTC and differ per region. They update automatically from territory.lol; a manual edit
+    stays until a new version is published there.
+</p>
+
+<p>
     <a href="manage/stfc/territories/create">Create New</a>
 </p>
 
-<QuickGrid Class="table" Items="Context.StfcTerritories.OrderBy(t => t.Name)">
+<QuickGrid Class="table" Items="Context.StfcTerritories.AsNoTracking().Include(t => t.Schedules).ThenInclude(s => s.Region).OrderBy(t => t.Name)">
     <PropertyColumn Property="territory => territory.Id" Sortable="true" />
     <PropertyColumn Property="territory => territory.Name" Sortable="true" />
     <PropertyColumn Property="territory => territory.Tier" Sortable="true" />
-    <TemplateColumn Title="Weekday" Context="territory">
-        @(territory.Weekday?.ToString() ?? "Unknown")
+    <TemplateColumn Title="EU (UTC)" Context="territory">
+        @Takeover(territory, "EU")
     </TemplateColumn>
-    <TemplateColumn Title="Capture Time (UTC)" Context="territory">
-        @(territory.CaptureTimeUtc?.ToString("HH:mm") ?? "Unknown")
+    <TemplateColumn Title="US (UTC)" Context="territory">
+        @Takeover(territory, "US")
+    </TemplateColumn>
+    <TemplateColumn Title="APAC (UTC)" Context="territory">
+        @Takeover(territory, "APAC")
     </TemplateColumn>
 
     <TemplateColumn Context="territory">
@@ -27,3 +35,10 @@
 </QuickGrid>
 
 <PoweredBy For="@(new[] { typeof(StfcTerritory) })" />
+
+@code {
+    private static string Takeover(StfcTerritory territory, string region) =>
+        territory.Schedules.FirstOrDefault(s => s.Region.Name == region) is { } schedule
+            ? $"{schedule.Weekday.ToString()[..3]} {schedule.CaptureTimeUtc:HH\\:mm} ({schedule.DurationMinutes} min)"
+            : "Unknown";
+}

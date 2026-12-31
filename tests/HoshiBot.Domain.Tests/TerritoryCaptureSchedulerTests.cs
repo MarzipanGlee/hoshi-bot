@@ -21,8 +21,7 @@ public class TerritoryCaptureSchedulerTests
     [Fact]
     public void GetCaptureWindow_KnownZone_ReturnsExpectedWindow()
     {
-        // Qoda: Tier 4, Monday 19:00 UTC.
-        var qoda = new StfcTerritory { Name = "Qoda", Tier = 4, Weekday = DayOfWeek.Monday, CaptureTimeUtc = new TimeOnly(19, 0) };
+        var qoda = new StfcTerritorySchedule { Weekday = DayOfWeek.Monday, CaptureTimeUtc = new TimeOnly(19, 0), DurationMinutes = 60 };
         var weekStart = new DateOnly(2026, 7, 3); // Friday.
 
         var window = TerritoryCaptureScheduler.GetCaptureWindow(qoda, weekStart);
@@ -33,11 +32,21 @@ public class TerritoryCaptureSchedulerTests
     }
 
     [Fact]
+    public void GetCaptureWindow_SameZone_DiffersPerRegion()
+    {
+        // Qoda, season 13.2: Sunday evening in the EU is already Monday UTC on US servers.
+        var eu = new StfcTerritorySchedule { Weekday = DayOfWeek.Sunday, CaptureTimeUtc = new TimeOnly(18, 0), DurationMinutes = 60 };
+        var us = new StfcTerritorySchedule { Weekday = DayOfWeek.Monday, CaptureTimeUtc = new TimeOnly(1, 0), DurationMinutes = 60 };
+        var weekStart = new DateOnly(2027, 1, 1); // Friday.
+
+        Assert.Equal(new DateTimeOffset(2027, 1, 3, 18, 0, 0, TimeSpan.Zero), TerritoryCaptureScheduler.GetCaptureWindow(eu, weekStart)!.Value.Start);
+        Assert.Equal(new DateTimeOffset(2027, 1, 4, 1, 0, 0, TimeSpan.Zero), TerritoryCaptureScheduler.GetCaptureWindow(us, weekStart)!.Value.Start);
+    }
+
+    [Fact]
     public void GetCaptureWindow_UnknownSchedule_ReturnsNull()
     {
-        var zone = new StfcTerritory { Name = "Zhian", Tier = 2, Weekday = null, CaptureTimeUtc = null };
-
-        var window = TerritoryCaptureScheduler.GetCaptureWindow(zone, new DateOnly(2026, 7, 1));
+        var window = TerritoryCaptureScheduler.GetCaptureWindow(null, new DateOnly(2026, 7, 1));
 
         Assert.Null(window);
     }

@@ -64,7 +64,8 @@ public class TerritoryOwnershipAutoSyncService(
 }
 
 // Runs the territory.lol service sync automatically ~twice a day (and once on startup / after a
-// deploy), so a new TC season's catalog + per-server slots refresh without an admin clicking the
+// deploy), so a new TC season's catalog, per-server slots
+// and takeover schedules refresh without an admin clicking the
 // manual "Sync now" button. The sync itself meta.json-gates (skips when tcSeason/generatedAt are
 // unchanged), so ticks between seasons are cheap no-ops.
 public class TerritoryServiceAutoSyncService(
@@ -77,8 +78,8 @@ public class TerritoryServiceAutoSyncService(
         var result = await sync.SyncAsync(force: false);
         if (!result.Skipped)
             logger.LogInformation(
-                "Territory service auto-sync (season {Season}): {Services} services, {Servers} servers, {Slots} slots.",
-                result.Season, result.ServicesUpserted, result.ServersSynced, result.SlotsInserted);
+                "Territory service auto-sync (season {Season}): {Services} services, {Servers} servers, {Slots} slots, {Schedules} zone changes.",
+                result.Season, result.ServicesUpserted, result.ServersSynced, result.SlotsInserted, result.SchedulesChanged);
     }
 }
 

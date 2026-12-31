@@ -32,6 +32,8 @@ public class HoshiBotDbContext(DbContextOptions<HoshiBotDbContext> options) : Db
 
     public DbSet<StfcTerritory> StfcTerritories => Set<StfcTerritory>();
 
+    public DbSet<StfcTerritorySchedule> StfcTerritorySchedules => Set<StfcTerritorySchedule>();
+
     public DbSet<StfcTerritoryOwnership> StfcTerritoryOwnerships => Set<StfcTerritoryOwnership>();
 
     public DbSet<StfcTerritoryNeighbour> StfcTerritoryNeighbours => Set<StfcTerritoryNeighbour>();

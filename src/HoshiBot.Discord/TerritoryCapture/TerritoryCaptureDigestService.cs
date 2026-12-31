@@ -265,12 +265,19 @@ public partial class TerritoryCaptureDigestService(
             .DistinctBy(t => t.Id)
             .ToList();
 
+        // Takeover times differ per region; the alliance's server decides which set applies.
+        var territoryIds = territories.Select(t => t.Id).ToList();
+        var schedules = await db.StfcTerritorySchedules
+            .Where(s => territoryIds.Contains(s.TerritoryId)
+                && s.RegionId == db.StfcAlliances.Where(a => a.Id == stfcAllianceId).Select(a => a.Server.RegionId).First())
+            .ToDictionaryAsync(s => s.TerritoryId);
+
         var known = new List<(StfcTerritory, DateTimeOffset, DateTimeOffset)>();
         var unknown = new List<StfcTerritory>();
 
         foreach (var territory in territories)
         {
-            var window = TerritoryCaptureScheduler.GetCaptureWindow(territory, weekStart);
+            var window = TerritoryCaptureScheduler.GetCaptureWindow(schedules.GetValueOrDefault(territory.Id), weekStart);
             if (window is null)
                 unknown.Add(territory);
             else

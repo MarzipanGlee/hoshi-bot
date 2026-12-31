@@ -2189,18 +2189,12 @@ namespace HoshiBot.Data.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("integer");
 
-                    b.Property<TimeOnly?>("CaptureTimeUtc")
-                        .HasColumnType("time without time zone");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
                     b.Property<int>("Tier")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("Weekday")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
@@ -2262,6 +2256,30 @@ namespace HoshiBot.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("StfcTerritoryOwnerships");
+                });
+
+            modelBuilder.Entity("HoshiBot.Domain.Entities.StfcTerritorySchedule", b =>
+                {
+                    b.Property<int>("TerritoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RegionId")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly>("CaptureTimeUtc")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Weekday")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TerritoryId", "RegionId");
+
+                    b.HasIndex("RegionId");
+
+                    b.ToTable("StfcTerritorySchedules");
                 });
 
             modelBuilder.Entity("HoshiBot.Domain.Entities.StfcTerritoryService", b =>
@@ -3411,6 +3429,25 @@ namespace HoshiBot.Data.Migrations
                     b.Navigation("Territory");
                 });
 
+            modelBuilder.Entity("HoshiBot.Domain.Entities.StfcTerritorySchedule", b =>
+                {
+                    b.HasOne("HoshiBot.Domain.Entities.StfcRegion", "Region")
+                        .WithMany()
+                        .HasForeignKey("RegionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HoshiBot.Domain.Entities.StfcTerritory", "Territory")
+                        .WithMany("Schedules")
+                        .HasForeignKey("TerritoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Region");
+
+                    b.Navigation("Territory");
+                });
+
             modelBuilder.Entity("HoshiBot.Domain.Entities.StfcTerritoryServiceSlot", b =>
                 {
                     b.HasOne("HoshiBot.Domain.Entities.StfcServer", "Server")
@@ -3633,6 +3670,8 @@ namespace HoshiBot.Data.Migrations
             modelBuilder.Entity("HoshiBot.Domain.Entities.StfcTerritory", b =>
                 {
                     b.Navigation("Ownerships");
+
+                    b.Navigation("Schedules");
 
                     b.Navigation("Systems");
                 });

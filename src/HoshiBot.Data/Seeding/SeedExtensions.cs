@@ -249,8 +249,7 @@ public static class SeedExtensions
             await db.SaveChangesAsync();
         });
 
-    // Seeds the Territory Capture zone map (names, tiers, neighbours, current weekday/time
-    // schedule) from StfcTerritorySeedData. Only seeds while no territory exists yet, so it
+    // Seeds the Territory Capture zone map (names, tiers, neighbours) from StfcTerritorySeedData. Only seeds while no territory exists yet, so it
     // never overwrites data corrected later. Ownership is seeded separately
     // (SeedStfcTerritoryOwnershipIfEmptyAsync) under its own guard, since it depends on
     // alliances already being seeded.
@@ -261,16 +260,16 @@ public static class SeedExtensions
                 return;
 
             var territoriesByName = new Dictionary<string, StfcTerritory>();
-            foreach (var (id, name, tier, weekday, captureTimeUtc, _) in StfcTerritorySeedData.Entries)
+            foreach (var (id, name, tier, _) in StfcTerritorySeedData.Entries)
             {
-                var territory = new StfcTerritory { Id = id, Name = name, Tier = tier, Weekday = weekday, CaptureTimeUtc = captureTimeUtc };
+                var territory = new StfcTerritory { Id = id, Name = name, Tier = tier };
                 db.StfcTerritories.Add(territory);
                 territoriesByName[name] = territory;
             }
 
             await db.SaveChangesAsync();
 
-            foreach (var (_, name, _, _, _, neighbours) in StfcTerritorySeedData.Entries)
+            foreach (var (_, name, _, neighbours) in StfcTerritorySeedData.Entries)
             {
                 var territory = territoriesByName[name];
                 foreach (var neighbourName in neighbours)

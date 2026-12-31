@@ -25,22 +25,45 @@ else
                     <InputNumber id="tier" @bind-Value="Entity.Tier" class="form-control" aria-required="true" />
                     <ValidationMessage For="() => Entity.Tier" class="text-danger" />
                 </FormField>
-                <FormField For="weekday" Label="Weekday (UTC):">
-                    <InputSelect id="weekday" @bind-Value="Entity.Weekday" class="form-control">
-                        <option value="">Unknown</option>
-                        @foreach (var day in Enum.GetValues<DayOfWeek>())
-                        {
-                            <option value="@day">@day</option>
-                        }
-                    </InputSelect>
-                </FormField>
-                <FormField For="captureTime" Label="Capture Time (UTC):">
-                    <InputDate id="captureTime" Type="InputDateType.Time" @bind-Value="Entity.CaptureTimeUtc" class="form-control" />
-                </FormField>
                 <button type="submit" class="btn btn-primary">Save</button>
             </EditForm>
         </div>
     </div>
+
+    <h2>Takeover Schedule</h2>
+    <p>
+        Updates automatically from territory.lol. A manual edit stays until a new version is published there.
+        Set the weekday to "Unknown" to clear a region.
+    </p>
+    <EditForm Model="this" FormName="schedule" OnValidSubmit="SaveSchedulesAsync">
+        <table class="table" style="max-width: 700px;">
+            <thead><tr><th>Region</th><th>Weekday (UTC)</th><th>Start (UTC)</th><th>Duration (minutes)</th></tr></thead>
+            <tbody>
+                @foreach (var row in scheduleRows)
+                {
+                    <tr>
+                        <td>@row.RegionName</td>
+                        <td>
+                            <select class="form-select" aria-label="@($"{row.RegionName} weekday")" @bind="row.Weekday">
+                                <option value="">Unknown</option>
+                                @foreach (var day in Enum.GetValues<DayOfWeek>())
+                                {
+                                    <option value="@day">@day</option>
+                                }
+                            </select>
+                        </td>
+                        <td><input type="time" class="form-control" aria-label="@($"{row.RegionName} start")" @bind="row.StartTime" /></td>
+                        <td><input type="number" class="form-control" min="1" max="1440" required aria-label="@($"{row.RegionName} duration")" @bind="row.DurationMinutes" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <button type="submit" class="btn btn-primary">Save Schedule</button>
+        @if (schedulesSaved)
+        {
+            <span class="text-success ms-2">Saved.</span>
+        }
+    </EditForm>
 
     <h2>Systems</h2>
     <p>@(systems.Count == 0 ? "No linked systems yet — StfcSystemSyncService links them automatically." : string.Join(", ", systems.Select(s => s.Name)))</p>
@@ -107,6 +130,8 @@ else
 </div>
 
 @code {
+    private List<ScheduleRow> scheduleRows = [];
+    private bool schedulesSaved;
     private List<StfcSystem> systems = [];
     private List<StfcTerritoryNeighbour> neighbours = [];
     private List<StfcTerritoryOwnership> ownerships = [];
@@ -126,7 +151,58 @@ else
         if (Entity is null)
             return;
 
+        await LoadSchedulesAsync();
         await LoadRelatedAsync();
+    }
+
+    private class ScheduleRow
+    {
+        public int RegionId { get; set; }
+        public required string RegionName { get; set; }
+        public DayOfWeek? Weekday { get; set; }
+        public TimeOnly StartTime { get; set; }
+        public int DurationMinutes { get; set; } = 30;
+    }
+
+    private async Task LoadSchedulesAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        var schedules = await context.StfcTerritorySchedules.Where(s => s.TerritoryId == Id).AsNoTracking().ToDictionaryAsync(s => s.RegionId);
+        scheduleRows = (await context.StfcRegions.OrderBy(r => r.Name).AsNoTracking().ToListAsync())
+            .Select(r => schedules.TryGetValue(r.Id, out var s)
+                ? new ScheduleRow { RegionId = r.Id, RegionName = r.Name, Weekday = s.Weekday, StartTime = s.CaptureTimeUtc, DurationMinutes = s.DurationMinutes }
+                : new ScheduleRow { RegionId = r.Id, RegionName = r.Name })
+            .ToList();
+    }
+
+    private async Task SaveSchedulesAsync()
+    {
+        schedulesSaved = false;
+        using var context = DbFactory.CreateDbContext();
+        var existing = await context.StfcTerritorySchedules.Where(s => s.TerritoryId == Id).ToDictionaryAsync(s => s.RegionId);
+        foreach (var row in scheduleRows)
+        {
+            var schedule = existing.GetValueOrDefault(row.RegionId);
+            if (row.Weekday is not { } weekday)
+            {
+                if (schedule is not null)
+                    context.StfcTerritorySchedules.Remove(schedule);
+                continue;
+            }
+
+            if (schedule is null)
+            {
+                schedule = new StfcTerritorySchedule { TerritoryId = Id, RegionId = row.RegionId };
+                context.StfcTerritorySchedules.Add(schedule);
+            }
+
+            schedule.Weekday = weekday;
+            schedule.CaptureTimeUtc = row.StartTime;
+            schedule.DurationMinutes = row.DurationMinutes;
+        }
+
+        await context.SaveChangesAsync();
+        schedulesSaved = true;
     }
 
     protected override Task<StfcTerritory?> LoadAsync(HoshiBotDbContext context, int id)

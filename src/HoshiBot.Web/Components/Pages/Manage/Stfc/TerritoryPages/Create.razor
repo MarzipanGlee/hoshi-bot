@@ -22,18 +22,6 @@
                 <InputNumber id="tier" @bind-Value="Entity.Tier" class="form-control" aria-required="true" />
                 <ValidationMessage For="() => Entity.Tier" class="text-danger" />
             </FormField>
-            <FormField For="weekday" Label="Weekday (UTC):">
-                <InputSelect id="weekday" @bind-Value="Entity.Weekday" class="form-control">
-                    <option value="">Unknown</option>
-                    @foreach (var day in Enum.GetValues<DayOfWeek>())
-                    {
-                        <option value="@day">@day</option>
-                    }
-                </InputSelect>
-            </FormField>
-            <FormField For="captureTime" Label="Capture Time (UTC):">
-                <InputDate id="captureTime" Type="InputDateType.Time" @bind-Value="Entity.CaptureTimeUtc" class="form-control" />
-            </FormField>
             <button type="submit" class="btn btn-primary">Create</button>
         </EditForm>
     </div>

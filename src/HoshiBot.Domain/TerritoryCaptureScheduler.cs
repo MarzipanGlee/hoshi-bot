@@ -4,7 +4,7 @@ namespace HoshiBot.Domain;
 
 // Pure capture-window computation for Territory Capture zones — no Discord/EF refs, same
 // spirit as DurationParser. Tier/duration is a small fixed lookup (not per-zone data);
-// Weekday/CaptureTimeUtc are per-zone and nullable (unknown until observed/entered).
+// Schedules are per zone AND region; a zone without one for the region is "unknown".
 public static class TerritoryCaptureScheduler
 {
     // The TC week starts Friday (Scopely's current cadence — there is no longer a capture-free
@@ -24,16 +24,6 @@ public static class TerritoryCaptureScheduler
 
     public static bool IsDailyDigestDue(DateTimeOffset nowInZone, TimeOnly dailyLocalTime) =>
         TimeOnly.FromDateTime(nowInZone.DateTime) >= dailyLocalTime;
-
-    // 1->30, 2->45, 3->60 ported from territories-common.yag's $tierDuration. 4->60 is Qoda, the
-    // only Tier 4 zone, per takeover_periods in territory.lol's static_{eu,us,apac}.json.
-    private static readonly Dictionary<int, int> TierDurationMinutes = new()
-    {
-        [1] = 30,
-        [2] = 45,
-        [3] = 60,
-        [4] = 60,
-    };
 
     // The anchor weekday (see TcWeekStartWeekday) that starts the TC week containing the given
     // instant (UTC calendar days — Zurich-local precision is explicitly out of scope).
@@ -56,16 +46,15 @@ public static class TerritoryCaptureScheduler
         return today.AddDays(offset);
     }
 
-    public static (DateTimeOffset Start, DateTimeOffset End)? GetCaptureWindow(StfcTerritory territory, DateOnly weekStart)
+    public static (DateTimeOffset Start, DateTimeOffset End)? GetCaptureWindow(StfcTerritorySchedule? schedule, DateOnly weekStart)
     {
-        if (territory.Weekday is not { } weekday || territory.CaptureTimeUtc is not { } captureTime)
+        if (schedule is null)
             return null;
 
-        var dayOffset = ((int)weekday - (int)TcWeekStartWeekday + 7) % 7;
+        var dayOffset = ((int)schedule.Weekday - (int)TcWeekStartWeekday + 7) % 7;
         var captureDate = weekStart.AddDays(dayOffset);
-        var start = new DateTimeOffset(captureDate, captureTime, TimeSpan.Zero);
-        var durationMinutes = TierDurationMinutes.GetValueOrDefault(territory.Tier, 30);
+        var start = new DateTimeOffset(captureDate, schedule.CaptureTimeUtc, TimeSpan.Zero);
 
-        return (start, start.AddMinutes(durationMinutes));
+        return (start, start.AddMinutes(schedule.DurationMinutes));
     }
 }
