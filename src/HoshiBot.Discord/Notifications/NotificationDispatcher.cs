@@ -227,6 +227,23 @@ public class NotificationDispatcher(
         }
     }
 
+    // False only when the delete is worth retrying later. Already gone, or in a channel the bot can no
+    // longer reach, both count as done — a sweep would otherwise retry them forever.
+    public async Task<bool> DeletePublicAsync(ulong channelId, ulong messageId)
+    {
+        try
+        {
+            await gatewayClient.Rest.DeleteMessageAsync(channelId, messageId);
+            return true;
+        }
+        catch (RestException ex)
+        {
+            logger.LogWarning("Could not delete notification message {MessageId} in channel {ChannelId}: {StatusCode}",
+                messageId, channelId, ex.StatusCode);
+            return ex.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound;
+        }
+    }
+
     public Task<ulong?> SendDirectMessageAsync(ulong userId, string content, ButtonProperties? terminateButton = null, EmbedProperties? embed = null) =>
         SendDirectMessageAsync(userId, content, terminateButton is null ? null : [new ActionRowProperties([terminateButton])], embed);
 

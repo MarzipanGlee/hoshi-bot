@@ -292,6 +292,35 @@ public class AlertService(
         }
     }
 
+    // How long the "raid ended" card stays up — legacy's own 24 hours, counted from the end.
+    private static readonly TimeSpan EndedPostRetention = TimeSpan.FromHours(24);
+
+    // Deletes the public posts of raids that ended a day ago. Only the posts: the alert itself stays,
+    // because the weekly report and the "past raids" field read it. Clearing MessageId marks a post as
+    // done. Not feature-gated, so posts still go away if Raid Alerts is switched off meanwhile.
+    public async Task DeleteExpiredRaidPostsAsync(DateTimeOffset now)
+    {
+        var endedBefore = now - EndedPostRetention;
+        var expired = await db.AlertNotifications
+            .Include(n => n.Alert)
+            .Where(n => n.Kind == NotificationKind.Public && n.MessageId != null
+                && n.Alert.Type == AlertType.Raid && n.Alert.TerminatedAt < endedBefore)
+            .ToListAsync();
+
+        foreach (var post in expired)
+        {
+            // A test run's "public" post went to the tester by DM, with their user id as the channel.
+            if (post.ChannelId == post.Alert.TargetDiscordUserId)
+                await dispatcher.DeleteDirectMessageAsync(post.ChannelId, post.MessageId!.Value);
+            else if (!await dispatcher.DeletePublicAsync(post.ChannelId, post.MessageId!.Value))
+                continue;
+
+            post.MessageId = null;
+        }
+
+        await db.SaveChangesAsync();
+    }
+
     // The alarm's replacement: what happened, who reported it and who called it off. Legacy's
     // closing card — the channel keeps a record rather than a message contradicting itself.
     private async Task<EmbedProperties> BuildEndedEmbedAsync(ulong guildId, Language lang, string targetName, string reporterName, string? terminatorName, Alert alert)

@@ -11,8 +11,8 @@ using Quartz;
 
 namespace HoshiBot.Discord.Scheduling;
 
-// Re-pings the target of each active raid alert via DM every 15 minutes, and
-// auto-terminates alerts older than 24h — the safety-net behavior ported from
+// Re-pings the target of each active raid alert via DM every 15 minutes, removes the
+// public posts of raids that ended a day ago, and auto-terminates alerts older than 24h — the safety-net behavior ported from
 // terminate-raid-warnings.yag, now automatic instead of an admin-run command.
 public class RaidWarningJob(HoshiBotDbContext db, NotificationDispatcher dispatcher, EmbedBranding embedBranding, GuildFeatureService featureService, LanguageResolver languageResolver, AlertService alertService, ILogger<RaidWarningJob> logger) : IJob
 {
@@ -75,5 +75,8 @@ public class RaidWarningJob(HoshiBotDbContext db, NotificationDispatcher dispatc
         }
 
         await db.SaveChangesAsync();
+
+        // Last, so a slow or failing cleanup never holds up a reminder.
+        await alertService.DeleteExpiredRaidPostsAsync(now);
     }
 }
