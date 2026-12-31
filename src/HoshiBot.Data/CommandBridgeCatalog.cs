@@ -18,8 +18,8 @@ public enum CommandBridgeButtonKind
 
     // The contact-senior-staff button, expanded at render time into one button per
     // configured audience (Tickets / AnonymousMessaging). CustomId/LabelKey here are ignored
-    // by the hub builder; the overview treats it as shown when Tickets OR AnonymousMessaging
-    // is enabled.
+    // by the hub builder; the overview shows it as one entry. Both ask ContactStaffAudiences
+    // which audiences count.
     ContactStaff,
 }
 

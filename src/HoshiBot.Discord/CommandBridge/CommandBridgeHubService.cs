@@ -32,7 +32,7 @@ public class CommandBridgeHubService(
     GatewayClient gatewayClient,
     EmbedBranding embedBranding,
     GuildFeatureService featureService,
-    GuildFeatureSettingsService settingsService,
+    ContactStaffAudiences contactStaffAudiences,
     LanguageResolver languageResolver)
 {
     public async Task<CommandBridgePublishResult> PublishAsync(ulong guildId, int guildAllianceId, CommandBridgeKind bridge)
@@ -132,27 +132,13 @@ public class CommandBridgeHubService(
         return rows.Cast<IMessageComponentProperties>().ToArray();
     }
 
-    // "Configured" for this button = has a channel set AND is enabled for that audience — a
+    // Which audiences count is ContactStaffAudiences' rule, shared with the Web overview — a
     // guild with 2+ audiences gets one button per configured audience instead of one generic
     // button, so members pick the right one directly rather than being asked again in
     // ContactSeniorStaffPrompt. The Alliance audience uses this hub's own alliance.
     private async Task<List<ButtonProperties>> BuildContactStaffButtonsAsync(ulong guildId, int guildAllianceId, Language lang)
     {
-        var relevant = GuildFeatureAudiences.RelevantAudiences(GuildFeature.Tickets); // same set as AnonymousMessaging
-        var configured = new List<GuildAudience>();
-
-        foreach (var audience in GuildFeatureAudiences.EnumerateFlags(relevant))
-        {
-            var allianceId = audience == GuildAudience.Alliance ? guildAllianceId : (int?)null;
-
-            var ticketsReady = await featureService.IsEnabledAsync(guildId, GuildFeature.Tickets, audience, allianceId)
-                && await settingsService.GetSnowflakeAsync(guildId, GuildFeature.Tickets, audience, allianceId, TicketsSettingKeys.Channel) is not null;
-            var anonymousReady = await featureService.IsEnabledAsync(guildId, GuildFeature.AnonymousMessaging, audience, allianceId)
-                && await settingsService.GetSnowflakeAsync(guildId, GuildFeature.AnonymousMessaging, audience, allianceId, AnonymousMessagingSettingKeys.Channel) is not null;
-
-            if (ticketsReady || anonymousReady)
-                configured.Add(audience);
-        }
+        var configured = await contactStaffAudiences.GetConfiguredAsync(guildId, guildAllianceId);
 
         // The single-audience label doubles as the contact step's title — same wording, one key.
         return configured.Select(audience => new ButtonProperties(

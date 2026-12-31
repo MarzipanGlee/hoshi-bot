@@ -3,6 +3,7 @@
 @using NetCord
 @using NetCord.Rest
 @inject DiscordGuildDataService DiscordData
+@inject ContactStaffAudiences ContactStaffAudiences
 
 <FeatureEnableSwitch Enabled="Enabled" OnToggle="ToggleEnabledAsync" />
 
@@ -114,6 +115,10 @@
     // this alliance (Alliance audience) or for any of its non-alliance (guild-scoped) audiences.
     private HashSet<GuildFeature> enabledForHub = [];
 
+    // Whether the hub gets at least one contact-senior-staff button — the bot's own rule, not
+    // derivable from enabledForHub because it also needs a channel per audience.
+    private bool contactStaffShown;
+
     private bool IsBusy(CommandBridgeKind bridge) => statuses.TryGetValue(bridge, out var s) && !s.Done;
 
     protected override async Task OnSettingsLoadedAsync()
@@ -134,6 +139,9 @@
             .Where(e => (e.Audience == GuildAudience.Alliance && e.GuildAllianceId == GuildAllianceId) || e.Audience != GuildAudience.Alliance)
             .Select(e => e.Feature)
             .ToHashSet();
+
+        contactStaffShown = GuildAllianceId is { } allianceId
+            && (await ContactStaffAudiences.GetConfiguredAsync(GuildId, allianceId)).Count > 0;
     }
 
     // The names the three bridges already carry in practice, so "create" produces what an admin
@@ -251,12 +259,7 @@
             var label = MessageCatalog.Format(Lang, entry.LabelKey);
             if (entry.Kind == CommandBridgeButtonKind.ContactStaff)
             {
-                // Mirrors the hub's rule approximately: shown when Tickets OR AnonymousMessaging
-                // is enabled for this alliance (the hub also requires a configured channel; the
-                // exact per-audience check lives in the bot).
-                var shown = enabledForHub.Contains(GuildFeature.Tickets)
-                    || enabledForHub.Contains(GuildFeature.AnonymousMessaging);
-                items.Add(new OverviewItem(label, shown, SlugFor(GuildFeature.Tickets)));
+                items.Add(new OverviewItem(label, contactStaffShown, SlugFor(GuildFeature.Tickets)));
                 continue;
             }
 
